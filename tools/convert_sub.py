@@ -12,6 +12,11 @@ import yaml
 
 SUPPORTED = ("ss", "vmess", "vless", "trojan", "hysteria2", "http")
 
+VALID_FINGERPRINTS = {
+    "chrome", "firefox", "safari", "ios", "android",
+    "edge", "360", "qq", "random", "randomized",
+}
+
 
 def clean_name(n):
     return re.sub(r"\s+", " ", str(n)).strip()
@@ -29,9 +34,9 @@ def build_tls(p):
     alpn = p.get("alpn")
     if alpn:
         tls["alpn"] = alpn if isinstance(alpn, list) else [str(alpn)]
-    fp = p.get("client-fingerprint")
-    if fp:
-        tls["utls"] = {"enabled": True, "fingerprint": str(fp)}
+    fp = str(p.get("client-fingerprint") or "").lower()
+    if fp in VALID_FINGERPRINTS:
+        tls["utls"] = {"enabled": True, "fingerprint": fp}
     return tls
 
 
