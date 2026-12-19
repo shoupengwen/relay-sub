@@ -1,0 +1,60 @@
+name: Update Subscription Profile
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - "tools/**"
+      - ".github/workflows/update-sub.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deps
+        run: pip install pyyaml
+
+      - name: Fetch and convert subscription
+        run: |
+          set -e
+          ok=0
+          for m in "" "https://ghproxy.net/" "https://gh-proxy.com/"; do
+            if curl -fsSL -m 90 -o clash.yml "${m}https://raw.githubusercontent.com/ermaozi/get_subscribe/main/subscribe/clash.yml"; then
+              ok=1; break
+            fi
+          done
+          [ "$ok" = "1" ] || { echo "failed to download subscription"; exit 1; }
+          python tools/convert_sub.py clash.yml sing-box.json
+
+      - name: Validate with sing-box
+        run: |
+          set -e
+          V=1.14.10
+          curl -fsSL -o sb.tgz "https://github.com/SagerNet/sing-box/releases/download/v${V}/sing-box-${V}-linux-amd64.tar.gz"
+          tar -xzf sb.tgz
+          ./sing-box-${V}-linux-amd64/sing-box check -c sing-box.json
+          echo "config is valid"
+
+      - name: Commit if changed
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git add sing-box.json && ! git diff --cached --quiet; then
+            git commit -m "Update subscription profile ($(date -u +%Y-%m-%dT%H:%MZ))"
+            git push
+          else
+            echo "no changes"
+          fi
