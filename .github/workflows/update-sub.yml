@@ -55,6 +55,13 @@ jobs:
           if git add sing-box.json && ! git diff --cached --quiet; then
             git commit -m "Update subscription profile ($(date -u +%Y-%m-%dT%H:%MZ))"
             git push
+            echo "changed=1" >> "$GITHUB_ENV"
           else
             echo "no changes"
           fi
+
+      - name: Purge jsDelivr cache
+        if: env.changed == '1'
+        run: |
+          curl -fsS "https://purge.jsdelivr.net/gh/shoupengwen/relay-sub@main/sing-box.json" || true
+
